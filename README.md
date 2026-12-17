@@ -2,6 +2,10 @@
 
 RoadScan is a local, read-only OBD-II dashboard and CLI. It shows live engine readings and stored and pending trouble codes. The CLI also saves Markdown reports and CSV logs. Everything runs on your computer without an account or API key.
 
+## Dashboard preview
+
+![RoadScan showing live readings from the virtual ELM327 adapter](docs/images/live-readings.jpg)
+
 ## Quick start
 
 Install Python 3.10 or newer. On macOS, you can open **RoadScan.app** from Finder. Keep it beside `dashboard.py`. Choose **Open Demo** to explore the dashboard or **Install Adapter Support** to set up a vehicle connection.
@@ -70,6 +74,8 @@ The suite checks CLI and dashboard HTTP connections, decoded CAN telemetry, stor
 4. Confirm that the dashboard shows **2,000 rpm**, **70 km/h**, and **88 °C**. The simulator supplies fixed readings, so watch the **Updated** timestamp to confirm polling.
 5. Confirm **P0141** under **Stored** and **P0300** under **Pending**. Click **Refresh codes** to rescan.
 6. Click **Disconnect** and confirm that the readings clear. Click **Quit dashboard**, then stop the simulator with Ctrl-C.
+
+![RoadScan displaying stored P0141 and pending P0300 from the virtual adapter](docs/images/fault-codes.jpg)
 
 ## License
 
