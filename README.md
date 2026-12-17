@@ -2,6 +2,12 @@
 
 RoadScan is a local, read-only OBD-II dashboard and CLI. It shows live engine readings and stored and pending trouble codes. The CLI also saves Markdown reports and CSV logs. Everything runs on your computer without an account or API key.
 
+## Watch the symptom report demo
+
+[![Watch the v0.2.0 demo showing a RoadScan report for a mechanic](docs/images/symptom-report-demo.jpg)](https://github.com/aryany3101/roadscan/releases/download/v0.2.0/roadscan-v0.2.0-reference-voice.mp4)
+
+[Watch or download the 69-second demo (MP4)](https://github.com/aryany3101/roadscan/releases/download/v0.2.0/roadscan-v0.2.0-reference-voice.mp4) to see how to select a symptom, optionally scan for fault codes, and export a report to share with a mechanic.
+
 ## Dashboard preview
 
 ![RoadScan showing live readings from the virtual ELM327 adapter](docs/images/live-readings.jpg)
