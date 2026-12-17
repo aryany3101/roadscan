@@ -1,0 +1,36 @@
+#!/bin/sh
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+cd "$(dirname "$0")/../../.." || exit 1
+
+alert() {
+  /usr/bin/osascript -e 'on run argv' -e 'display alert "RoadScan" message (item 1 of argv)' -e 'end run' "$1"
+}
+
+if [ -x .venv/bin/python ]; then
+  roadscan_python=.venv/bin/python
+elif command -v python3 >/dev/null 2>&1; then
+  roadscan_python=python3
+else
+  alert "Install Python 3.10 or newer, then reopen RoadScan."
+  exit 1
+fi
+
+if ! "$roadscan_python" -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+  alert "RoadScan needs Python 3.10 or newer."
+  exit 1
+fi
+
+if ! "$roadscan_python" -c 'import obd' 2>/dev/null; then
+  choice=$(/usr/bin/osascript -e 'button returned of (display dialog "Install the adapter dependency for live vehicle data, or open the dashboard in demo mode." with title "RoadScan" buttons {"Open Demo", "Install Adapter Support"} default button "Open Demo")') || exit 0
+  if [ "$choice" = "Install Adapter Support" ]; then
+    setup_log=$(/usr/bin/mktemp) || exit 1
+    if "$roadscan_python" -m venv .venv >"$setup_log" 2>&1 &&
+       .venv/bin/python -m pip install -r requirements.txt >>"$setup_log" 2>&1; then
+      roadscan_python=.venv/bin/python
+      /bin/rm -f "$setup_log"
+    else
+      alert "Adapter setup failed. You can still try the demo. Setup log: $setup_log"
+    fi
+  fi
+fi
+"$roadscan_python" dashboard.py || alert "RoadScan could not start. Keep the app beside dashboard.py in the extracted folder."
