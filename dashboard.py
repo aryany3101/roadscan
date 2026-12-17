@@ -41,9 +41,15 @@ class Dashboard:
             self.vehicle = Demo() if data.get("demo") else Vehicle(port)
         elif action in {"/disconnect", "/quit"}:
             self.close()
-        elif action in {"/sample", "/codes"}:
+        elif action in {"/sample", "/codes", "/issue-scan"}:
             if self.vehicle is None:
                 raise ValueError("Connect a vehicle or start the demo first.")
+            if action == "/issue-scan":
+                return {
+                    "source": "Simulated vehicle (demo)" if isinstance(self.vehicle, Demo)
+                    else "Vehicle via generic OBD-II",
+                    "codes": self.vehicle.codes(),
+                }
             if action == "/codes":
                 return self.vehicle.codes()
             return self.vehicle.sample(data.get("elapsed", 0))

@@ -15,16 +15,24 @@ h2 { font-size: 1.25rem; margin: 0; }
 h3 { font-size: .95rem; }
 section { margin-top: 30px; }
 .controls { margin-top: 20px; }
-button, input { border: 1px solid #47615e; background: #1d292b; border-radius: 8px; color: inherit; font: inherit; padding: 9px 13px; }
+button, input, select, textarea { border: 1px solid #47615e; background: #1d292b; border-radius: 8px; color: inherit; font: inherit; padding: 9px 13px; }
 button { cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; }
 #connect { background: #91e1c7; color: #10211c; font-weight: 650; }
 input { flex: 1; min-width: 160px; }
 #status { color: #b2c7c3; min-height: 1.5em; }
-#status.error { color: #ffbea5; }
+#status.error, #report-status.error { color: #ffbea5; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 12px; }
 .card, article { padding: 14px 16px; border: 1px solid #324648; border-radius: 10px; background: #192225; }
 .label, .unit, article p { color: #b2c7c3; font-size: .88rem; }
+.issue-fields { display: grid; gap: 12px; margin-top: 12px; }
+.issue-fields label { display: grid; gap: 6px; }
+.issue-fields textarea { min-height: 100px; resize: vertical; }
+.issue-fields select, .issue-fields input, .issue-fields textarea { width: 100%; min-width: 0; }
+.issue-fields .scan-option { display: flex; align-items: center; gap: 8px; }
+.scan-option input { flex: none; width: auto; min-width: 0; }
+#export-report { background: #91e1c7; color: #10211c; font-weight: 650; justify-self: start; }
+#report-status { margin: 0; color: #b2c7c3; }
 .value { margin: 7px 0 1px; font-size: 1.72rem; font-variant-numeric: tabular-nums; }
 .unit { margin-left: 6px; }
 ul { padding-left: 20px; }
@@ -48,6 +56,38 @@ li { margin-bottom: 6px; }
 <section aria-labelledby="faults">
   <div class="heading"><h2 id="faults">Fault codes</h2><button id="refresh" disabled>Refresh codes</button></div>
   <div class="grid" id="codes"></div>
+</section>
+<section aria-labelledby="issue">
+  <h2 id="issue">Report a car issue</h2>
+  <form class="issue-fields card" id="issue-form">
+    <label for="symptom">Symptom
+      <select id="symptom" required>
+        <option value="">Choose a symptom</option>
+        <option value="Won’t start">Won’t start</option>
+        <option value="Overheating">Overheating</option>
+        <option value="Unusual noise">Unusual noise</option>
+        <option value="Vibration">Vibration</option>
+        <option value="Warning light">Warning light</option>
+        <option value="Braking or steering concern">Braking or steering concern</option>
+        <option value="Other issue">Other issue</option>
+      </select>
+    </label>
+    <label for="vehicle-details">Year, make, and model (optional)
+      <input id="vehicle-details" maxlength="160" placeholder="2019 Tata Tigor">
+    </label>
+    <label for="occurrence">When does it happen? (optional)
+      <input id="occurrence" maxlength="240" placeholder="For example, on cold starts or while turning">
+    </label>
+    <label for="observations">What did you notice? (optional)
+      <textarea id="observations" maxlength="2000" placeholder="Describe what changed, how often it happens, and any warning lights you saw."></textarea>
+    </label>
+    <label class="scan-option" for="include-scan">
+      <input type="checkbox" id="include-scan" disabled> Include a fresh OBD-II scan
+    </label>
+    <span class="label" id="scan-availability">Connect an adapter to include a scan.</span>
+    <button id="export-report">Download report</button>
+    <p id="report-status" role="status"></p>
+  </form>
 </section>
 <script>
 const $ = id => document.getElementById(id);
@@ -74,7 +114,11 @@ function status(message, error = false) {
 }
 function controls() {
   for (const id of ['port', 'connect', 'demo', 'quit']) $(id).disabled = busy;
-  for (const id of ['disconnect', 'refresh']) $(id).disabled = busy || !active;
+  for (const id of ['disconnect', 'refresh', 'include-scan']) $(id).disabled = busy || !active;
+  $('export-report').disabled = busy && $('include-scan').checked;
+  $('scan-availability').textContent = active
+    ? 'Includes stored and pending codes. Demo scans are labeled as simulated.'
+    : 'Connect an adapter to include a scan.';
 }
 async function api(path, data = {}) {
   const response = await fetch(path, {method: 'POST', headers: {
@@ -126,6 +170,74 @@ async function poll() {
     if (active) timer = setTimeout(poll, 1000);
   }
 }
+function issueReport(issue, scan) {
+  const lines = [
+    'RoadScan vehicle issue report', new Date().toISOString(), '',
+    'DRIVER OBSERVATIONS', 'Symptom: ' + issue.symptom,
+    'Vehicle: ' + (issue.vehicle || 'Not provided'),
+    'When it happens: ' + (issue.occurrence || 'Not provided'),
+    '', 'Notes:', issue.notes || 'Not provided', '', 'OBD-II SCAN'
+  ];
+  if (!scan) {
+    lines.push('No scan included.');
+  } else {
+    lines.push('Source: ' + scan.source);
+    for (const group of ['Stored', 'Pending']) {
+      lines.push('', group + ' codes:');
+      const entries = scan.codes[group];
+      if (entries === null) lines.push('No usable ECU reply.');
+      else if (!entries.length) lines.push('The ECU returned no codes for this request.');
+      else for (const [code, description] of entries) {
+        lines.push('- ' + code + ' — ' + (description || 'Description unavailable'));
+      }
+    }
+    lines.push('', 'Coverage: Generic OBD-II only. ABS, airbags, tire pressure, and other vehicle-specific modules were not checked.');
+  }
+  return lines.join('\n') + '\n';
+}
+function exportIssue(issue, scan) {
+  const file = new Blob([issueReport(issue, scan)], {type: 'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'roadscan-issue-' + new Date().toISOString().slice(0, 10) + '.txt';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function reportStatus(message, error = false) {
+  $('report-status').textContent = message;
+  $('report-status').classList.toggle('error', error);
+}
+$('issue-form').onsubmit = async event => {
+  event.preventDefault();
+  const issue = {
+    symptom: $('symptom').value,
+    vehicle: $('vehicle-details').value.trim(),
+    occurrence: $('occurrence').value.trim(),
+    notes: $('observations').value.trim()
+  };
+  if (!$('include-scan').checked) {
+    exportIssue(issue, null);
+    reportStatus('Downloaded an observations-only report.');
+    return;
+  }
+  if (busy || !active) return;
+  clearTimeout(timer);
+  await run(async () => {
+    reportStatus('Reading fault codes…');
+    try {
+      const scan = await api('/issue-scan');
+      codes(scan.codes);
+      exportIssue(issue, scan);
+      reportStatus('Downloaded the report with a fresh scan.');
+    } catch (error) {
+      reportStatus(error.message + ' Uncheck the scan option to export your observations.', true);
+    }
+  });
+  if (active) timer = setTimeout(poll, 1000);
+};
 async function run(action) {
   if (busy) return;
   busy = true;
@@ -137,6 +249,7 @@ async function run(action) {
 function reset() {
   clearTimeout(timer);
   active = false;
+  $('include-scan').checked = false;
   readings();
   codes();
   $('updated').textContent = '';
@@ -171,12 +284,13 @@ $('quit').onclick = async () => {
     reset();
     await api('/quit');
     status('Dashboard stopped. You can close this tab.');
-    for (const button of document.querySelectorAll('button')) button.remove();
+    for (const button of document.querySelectorAll('header button, #faults + button')) button.remove();
     $('connection').remove();
   });
 };
 readings();
 codes();
+controls();
 </script>
 </body>
 </html>

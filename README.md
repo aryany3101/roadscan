@@ -41,6 +41,12 @@ With the vehicle parked, plug in the adapter and switch on the ignition. Enter i
 
 RoadScan queries generic engine diagnostics via [python-OBD](https://python-obd.readthedocs.io/en/latest/Command%20Tables/). Readings depend on the PIDs supported by the ECU. Manufacturer-specific modules such as ABS and airbags are outside the current scope. Physical vehicle and adapter compatibility still needs hardware verification.
 
+## Report a car issue
+
+Open **Report a car issue** in the dashboard, choose a symptom, and add any observations you want to share. **Download report** saves a plain-text file you can send to a mechanic. No adapter is needed to export observations.
+
+To attach stored and pending trouble codes, connect your adapter and select **Include a fresh OBD-II scan** before downloading. The report records which requests gave no usable reply and labels demo scans as simulated. Generic OBD-II coverage is listed in the report.
+
 ## CLI reports and logs
 
 Run these with the environment from setup. Replace the example port with yours.
